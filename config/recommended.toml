@@ -146,6 +146,9 @@ rate = 200      # Speech rate in words per minute (default: 200)
 #                                  #   JBFqnCBsd6RMkjVDRZzb (George), TX3LPaxmHKxFdv7VOQHJ (Liam),
 #                                  #   pNInz6obpgDQGcFmaJgB (Adam), EXAVITQu4vr4xnSDxMaL (Bella)
 # api_key = "${ELEVENLABS_API_KEY}"
+# speed = 1.0      # Optional speech speed (0.7-1.2, 1.0 = normal)
+# stability = 0.5  # Optional (0.0-1.0): higher is calmer, lower is more expressive
+# style = 0.0      # Optional style exaggeration (0.0-1.0, 0.0 disables it)
 # volume = 100  # Playback volume (0-100, default: 100)
 
 # OpenAI TTS (gpt-4o-mini-tts, steerable style via instructions, requires API key)
@@ -185,6 +188,13 @@ rate = 200      # Speech rate in words per minute (default: 200)
 # voice = "Kore"  # Bare Gemini voice name (Kore, Charon, Puck, Aoede, ...)
 # language_code = "en-US"
 # style_prompt = "Say the following in a calm, encouraging tone."  # Optional
+# volume = 100  # Playback volume (0-100, default: 100)
+
+# Audio file (plays a prerecorded clip instead of synthesizing speech)
+# Uncomment to enable:
+# [[tts.providers]]
+# name = "audio_file"  # aliases: audio, file
+# path = "~/sounds/done.wav"  # A .wav/.mp3/.flac/.ogg file, or a directory to pick one at random
 # volume = 100  # Playback volume (0-100, default: 100)
 
 # ============================================================================
@@ -246,4 +256,5 @@ stop_volume = 100          # Summary volume
 
 # Seconds to wait for the cross-process queue lock before giving up, so
 # overlapping hooks speak one after another instead of on top of each other.
+# 0 disables the queue.
 # queue_timeout = 30

@@ -99,7 +99,7 @@ Notification events are spoken as short alerts. Stop events are summarized by th
 
 ## Troubleshooting
 
-**"No API key found"**: an `api_key` still reading `${PROVIDER_API_KEY}` counts as unset. Paste
+**"No API key for ..." or "API key not found"**: an `api_key` still reading `${PROVIDER_API_KEY}` counts as unset. Paste
 the real key or export the matching environment variable.
 
 **"Provider not available"**: check the key, the network and the order of the fallback chain.
