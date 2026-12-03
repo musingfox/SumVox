@@ -111,7 +111,7 @@ absent 路徑需留存機制（ring buffer 或持久佇列）避免訊息遺失�
 
 ## 審查備註與已知缺口（turn 2 獨立審查，動工前須處理）
 
-本文件經 spiral turn 2 獨立審查並由決策者拍板收尾為「方向性討論稿」。以下為查證後的已知缺口，**「openab 零改動」一句須讀作「有條件成立」**：
+本文件經一輪獨立審查並由決策者拍板收尾為「方向性討論稿」。以下為查證後的已知缺口，**「openab 零改動」一句須讀作「有條件成立」**：
 
 - **「openab 零改動」部分不實（H2）**：openab 目前僅支援單一 `[agent]` 後端（`openab/config.toml.example:50`、`AcpConnection::spawn` at `src/acp/connection.rs:261`），**無依 agent 類型路由到不同 driver 的機制**。要同時掛 PTY shim（Claude Code）與原生 ACP driver（codex/gemini…），openab **需新增多後端路由**——非零改動。替代解：shim 作為 openab 唯一 agent 後端（則「其餘 agent 走 openab」須另解）。
 - **權限自動核准（H1）— 決策者已接受**：openab ACP 層對任何 `session/request_permission` 自動回 `allow_always`（`src/acp/connection.rs:47-75, 185-206`）。決策者裁定**自動核准可接受**：痛點二的目標是「統一管理互動方式（單一入口看/對話所有 session）」，非逐動作人工審批。故非阻塞，但互動 UX 設計應以此為前提。
