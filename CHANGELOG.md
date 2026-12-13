@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-13
+
 ### Changed
 - **BREAKING: the built-in defaults now match `sumvox init`.** The default TTS chain is the platform's local engine (`macos` on macOS, `espeak` elsewhere) then `google` (voice `Aoede`, was `Zephyr`), and the Notification hook speaks through that local engine by default. `sumvox init` writes exactly these defaults. A config with no `[tts]` table, or no `[hooks.claude_code]` table, picks them up.
 - `--tts gemini` is now accepted as an alias for the `google` engine, matching the provider-name alias.
@@ -24,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--provider` now keeps the matching config entry's `base_url` and `timeout`; `--model` only replaces the model.
 - Concurrent playbacks no longer overwrite each other's temporary audio file.
 - The Google Cloud TTS token request no longer uses system proxy detection, avoiding the macOS CoreFoundation crash.
+- The Homebrew caveats no longer ask you to run `sumvox init` again after the install already ran it.
 
 ## [1.9.0] - 2026-09-04
 
@@ -344,7 +347,8 @@ When upgrading to v1.1.0:
 - Homebrew tap: `musingfox/sumvox`
 - Configuration: Edit YAML file directly instead of using environment variables
 
-[Unreleased]: https://github.com/musingfox/sumvox/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/musingfox/sumvox/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/musingfox/sumvox/releases/tag/v2.0.0
 [1.9.0]: https://github.com/musingfox/sumvox/releases/tag/v1.9.0
 [1.8.0]: https://github.com/musingfox/sumvox/releases/tag/v1.8.0
 [1.7.1]: https://github.com/musingfox/sumvox/releases/tag/v1.7.1

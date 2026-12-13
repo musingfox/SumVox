@@ -86,7 +86,7 @@ release VERSION:
     cargo test
 
     # Commit version bump
-    git add Cargo.toml homebrew/sumvox.rb
+    git add Cargo.toml Cargo.lock homebrew/sumvox.rb
     git commit -m "chore: bump version to {{VERSION}}"
 
     # Create and push tag

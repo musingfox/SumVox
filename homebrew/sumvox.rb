@@ -37,8 +37,7 @@ class Sumvox < Formula
       SumVox has been installed!
 
       Next steps:
-      1. Create the config file and set your API keys:
-         sumvox init
+      1. Set your API keys in the config file the install created:
          open ~/.config/sumvox/config.toml
          # Replace ${PROVIDER_API_KEY} with your actual API keys
 
