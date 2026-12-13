@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING: the built-in defaults now match `sumvox init`.** The default TTS chain is the platform's local engine (`macos` on macOS, `espeak` elsewhere) then `google` (voice `Aoede`, was `Zephyr`), and the Notification hook speaks through that local engine by default. `sumvox init` writes exactly these defaults. A config with no `[tts]` table, or no `[hooks.claude_code]` table, picks them up.
 - `--tts gemini` is now accepted as an alias for the `google` engine, matching the provider-name alias.
 - A set-but-empty `GEMINI_API_KEY` no longer hides `GOOGLE_API_KEY`.
+- `sumvox say` and `sumvox sum` now wait for the cross-process queue lock like the hooks do, so concurrent calls from any tool speak one after another instead of over each other. `hooks.claude_code.queue_timeout` still sets the wait (0 disables it).
 
 ### Removed
 - **BREAKING: legacy `config.yaml` / `config.yml` / `config.json` are no longer read or migrated.** If one of them exists without a `config.toml`, sumvox now fails with an error telling you to convert it to `config.toml` or run `sumvox init`. `sumvox init` no longer treats them as an existing config.

@@ -34,8 +34,8 @@ pub fn record(text: &str) {
         text.replace(['\n', '\r'], " ")
     );
 
-    // ponytail: read-modify-write without locking; concurrent hooks may rarely
-    // drop a line — acceptable for a notification log, add file locking if not.
+    // Read-modify-write: the caller (pipeline::speak_text) holds the queue lock;
+    // with queue_timeout = 0 concurrent writers may still drop a line.
     let existing = fs::read_to_string(&path).unwrap_or_default();
     let mut lines: Vec<&str> = existing.lines().collect();
     if lines.len() >= HISTORY_LIMIT {

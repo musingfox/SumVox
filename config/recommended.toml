@@ -255,6 +255,6 @@ notification_volume = 80   # Notification volume
 stop_volume = 100          # Summary volume
 
 # Seconds to wait for the cross-process queue lock before giving up, so
-# overlapping hooks speak one after another instead of on top of each other.
-# 0 disables the queue.
+# overlapping speech (hooks, `say`, `sum`) plays one after another instead of on top
+# of each other. 0 disables the queue.
 # queue_timeout = 30

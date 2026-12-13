@@ -9,7 +9,6 @@ use serde::Deserialize;
 use crate::config::SumvoxConfig;
 use crate::error::Result;
 use crate::pipeline::{generate_summary, speak_text, LlmOptions, TtsOptions};
-use crate::queue::{NotificationQueue, QueueLock};
 use crate::transcript::TranscriptReader;
 
 /// Claude Code hook input structure
@@ -69,28 +68,6 @@ pub async fn process(
     Ok(())
 }
 
-/// Acquire notification queue lock if queuing is enabled
-async fn acquire_queue_lock(config: &SumvoxConfig) -> Result<Option<QueueLock>> {
-    let timeout_secs = config.hooks.claude_code.queue_timeout.unwrap_or(30);
-    if timeout_secs == 0 {
-        tracing::debug!("Notification queue disabled (timeout=0)");
-        return Ok(None);
-    }
-
-    let timeout = Duration::from_secs(timeout_secs);
-    let queue = NotificationQueue::new(Some(timeout))?;
-    match QueueLock::acquire(&queue).await {
-        Ok(lock) => Ok(Some(lock)),
-        Err(e) => {
-            tracing::warn!(
-                "Failed to acquire queue lock, proceeding without lock: {}",
-                e
-            );
-            Ok(None)
-        }
-    }
-}
-
 /// Handle Notification hook - speak notification message directly
 async fn handle_notification(
     input: &ClaudeCodeInput,
@@ -135,9 +112,6 @@ async fn handle_notification(
         );
         return Ok(());
     }
-
-    // Acquire queue lock for cross-process coordination
-    let _lock = acquire_queue_lock(config).await?;
 
     // Speak the notification message directly (no LLM processing)
     tracing::info!("Speaking notification: {}", message);
@@ -269,9 +243,6 @@ async fn handle_stop(
 
     // Generate summary with LLM
     let summary = generate_summary(config, llm_opts, system_message, &user_prompt).await?;
-
-    // Acquire queue lock before speaking
-    let _lock = acquire_queue_lock(config).await?;
 
     // Use configured stop TTS provider if specified
     let mut stop_tts_opts = tts_opts.clone();

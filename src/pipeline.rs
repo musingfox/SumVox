@@ -8,6 +8,7 @@ use crate::error::{Result, VoiceError};
 use crate::llm::{GenerationRequest, LlmProvider};
 use crate::notify_log;
 use crate::provider_factory::ProviderFactory;
+use crate::queue::{NotificationQueue, QueueLock};
 use crate::tts::{
     create_single_tts, resolve_tts_provider, strip_leading_audio_tag, TtsEngine, TtsProvider,
 };
@@ -241,12 +242,38 @@ fn select_engine<'a>(name: &str, providers: &'a [TtsProviderConfig]) -> Result<E
         })
 }
 
+/// Acquire notification queue lock if queuing is enabled
+async fn acquire_queue_lock(config: &SumvoxConfig) -> Result<Option<QueueLock>> {
+    let timeout_secs = config.hooks.claude_code.queue_timeout.unwrap_or(30);
+    if timeout_secs == 0 {
+        tracing::debug!("Notification queue disabled (timeout=0)");
+        return Ok(None);
+    }
+
+    let timeout = Duration::from_secs(timeout_secs);
+    let queue = NotificationQueue::new(Some(timeout))?;
+    match QueueLock::acquire(&queue).await {
+        Ok(lock) => Ok(Some(lock)),
+        Err(e) => {
+            tracing::warn!(
+                "Failed to acquire queue lock, proceeding without lock: {}",
+                e
+            );
+            Ok(None)
+        }
+    }
+}
+
 /// Speak text using TTS
 pub async fn speak_text(config: &SumvoxConfig, tts_opts: &TtsOptions, text: &str) -> Result<()> {
     // The raw engine name disambiguates entries that share one TtsEngine
     // (cloud_tts vs gemini_tts); resolve_tts_provider matches it exactly first.
     let engine_name = tts_opts.engine.to_lowercase();
     let choice = select_engine(&engine_name, &config.tts.providers)?;
+
+    // Held until playback ends, so concurrent sumvox processes take turns instead of
+    // talking over each other; taken before the history write so that write is serialized too.
+    let _lock = acquire_queue_lock(config).await?;
 
     // Record every agent voice report (even when muted) for the menu bar app.
     notify_log::record(text);
