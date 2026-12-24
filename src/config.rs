@@ -520,6 +520,27 @@ pub struct SumvoxConfig {
     pub hooks: HooksConfig,
 }
 
+/// Write `data` to `path` so only the owner can read it (the file holds API
+/// keys). An existing file is tightened to 0600 before anything is written;
+/// a new one is created with 0600.
+fn write_owner_only(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+    match std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)
+        .and_then(|mut f| f.write_all(data))
+}
+
 impl SumvoxConfig {
     /// Get the standard config directory: ~/.config/sumvox/
     pub fn config_dir() -> Result<PathBuf> {
@@ -575,7 +596,7 @@ impl SumvoxConfig {
         }
         let toml_str = toml::to_string_pretty(self)
             .map_err(|e| VoiceError::Config(format!("Failed to serialize TOML: {}", e)))?;
-        std::fs::write(&path, toml_str)?;
+        write_owner_only(&path, toml_str.as_bytes())?;
         tracing::info!("Config saved to {:?}", path);
         Ok(())
     }
@@ -808,6 +829,45 @@ mod tests {
         assert_eq!(
             loaded.llm.providers[0].api_key,
             Some("test-toml-key".to_string())
+        );
+    }
+
+    #[test]
+    fn test_config_mode_new_file_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp_dir = tempfile::tempdir().unwrap();
+        let path = temp_dir.path().join("sub").join("config.toml");
+
+        SumvoxConfig::default().save_toml(path.clone()).unwrap();
+
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+
+    #[test]
+    fn test_config_mode_existing_file_is_tightened() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp_dir = tempfile::tempdir().unwrap();
+        let path = temp_dir.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "old contents that are longer than the new ones ".repeat(500),
+        )
+        .unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+        let mut config = SumvoxConfig::default();
+        config.llm.providers[0].api_key = Some("mode-test-key".to_string());
+        config.save_toml(path.clone()).unwrap();
+
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        let loaded = SumvoxConfig::load_toml(path).unwrap();
+        assert_eq!(
+            loaded.llm.providers[0].api_key,
+            Some("mode-test-key".to_string())
         );
     }
 
