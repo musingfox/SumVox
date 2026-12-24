@@ -358,7 +358,7 @@ fn test_notification_filtered() {
         .write_stdin(json)
         .assert()
         .success()
-        .stdout(predicate::str::contains("not in filter"));
+        .stderr(predicate::str::contains("not in filter"));
 }
 
 #[test]
@@ -396,8 +396,8 @@ fn test_notification_hook() {
         .write_stdin(notification_json("Test notification", "permission_prompt"))
         .assert()
         .success()
-        .stdout(predicate::str::contains("Queue lock acquired"))
-        .stdout(predicate::str::contains("Speaking notification"));
+        .stderr(predicate::str::contains("Queue lock acquired"))
+        .stderr(predicate::str::contains("Speaking notification"));
 }
 
 #[test]
@@ -410,7 +410,7 @@ fn test_stop_hook_active() {
         .write_stdin(notification_json_stop_active())
         .assert()
         .success()
-        .stdout(predicate::str::contains("preventing infinite loop"));
+        .stderr(predicate::str::contains("preventing infinite loop"));
 }
 
 #[test]
@@ -427,7 +427,7 @@ fn test_queue_disabled() {
         ))
         .assert()
         .success()
-        .stdout(predicate::str::contains("queue disabled"));
+        .stderr(predicate::str::contains("queue disabled"));
 }
 
 /// Std-only fake Ollama: answers every POST with `reply` as the generated text and
@@ -740,4 +740,22 @@ fn test_bare_invocation_autodetects_generic_json_on_stdin() {
     assert_eq!(bodies.len(), 1, "LLM should be called once");
     assert!(bodies[0].contains("some tool output"));
     assert!(history(&env).contains("GENERIC SUMMARY"));
+}
+
+#[test]
+fn test_sum_no_speak_stdout_is_only_the_summary() {
+    let env = TestEnv::new();
+    let (url, _bodies) = fake_ollama("CANNED SUMMARY");
+    env.setup_with_config(&config_with_ollama(&url, "transcript"));
+
+    let output = env
+        .cmd()
+        .args(["sum", "-", "--no-speak"])
+        .write_stdin("hi")
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "CANNED SUMMARY\n");
 }

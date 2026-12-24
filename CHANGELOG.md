@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Behavior change: log output now goes to stderr instead of stdout**, so stdout carries only the result (e.g. the summary from `sumvox sum`). Scripts that read log lines from stdout must read stderr instead.
+
 ## [2.0.0] - 2026-12-13
 
 ### Changed
