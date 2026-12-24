@@ -13,6 +13,10 @@ use crate::config::SumvoxConfig;
 const HISTORY_LIMIT: usize = 50;
 
 fn config_dir() -> Option<PathBuf> {
+    // WHY: unit tests reach set_now_playing via the player; without this they overwrite the user's real ~/.config/sumvox/now_playing.
+    if cfg!(test) {
+        return None;
+    }
     SumvoxConfig::config_dir().ok()
 }
 
