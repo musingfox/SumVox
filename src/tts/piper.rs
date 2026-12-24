@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 
-use super::render::render_then_play;
+use super::render::{render_then_play, SYNTH_TIMEOUT};
 use super::TtsProvider;
 use crate::audio::player;
 use crate::error::Result;
@@ -156,6 +156,8 @@ impl TtsProvider for PiperProvider {
             |wav| piper_args(&self.model_path, self.rate, wav),
             text,
             self.volume,
+            "wav",
+            SYNTH_TIMEOUT,
         )
         .await
     }

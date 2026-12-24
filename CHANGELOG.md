@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- macOS voice: the text is now passed to `say` on stdin instead of the command line, so a message starting with `-` is spoken instead of silently failing, and a hung `say` is stopped after 120 seconds instead of blocking the playback queue forever. The espeak and piper engines now also time out when the engine stops reading its input.
+
 ## [2.0.0] - 2026-12-13
 
 ### Changed
