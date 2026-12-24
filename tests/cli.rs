@@ -10,6 +10,7 @@ use std::net::TcpListener;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
 /// The local TTS engine for the platform under test (configs below name `macos`).
@@ -433,6 +434,11 @@ fn test_queue_disabled() {
 /// Std-only fake Ollama: answers every POST with `reply` as the generated text and
 /// records each request body. Returns (base_url, recorded bodies).
 fn fake_ollama(reply: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
+    fake_ollama_delayed(reply, Duration::ZERO)
+}
+
+/// [`fake_ollama`] that waits `delay` after reading each request before answering.
+fn fake_ollama_delayed(reply: &'static str, delay: Duration) -> (String, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base_url = format!("http://{}", listener.local_addr().unwrap());
     let bodies = Arc::new(Mutex::new(Vec::new()));
@@ -472,6 +478,7 @@ fn fake_ollama(reply: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
                 .unwrap()
                 .push(String::from_utf8_lossy(&buf[body_start..]).into_owned());
 
+            thread::sleep(delay);
             let payload = serde_json::json!({
                 "response": reply,
                 "prompt_eval_count": 1,
@@ -758,4 +765,54 @@ fn test_sum_no_speak_stdout_is_only_the_summary() {
         .clone();
 
     assert_eq!(String::from_utf8_lossy(&output.stdout), "CANNED SUMMARY\n");
+}
+
+/// Config timeout 1s against a server that answers after 2s.
+fn slow_ollama_env() -> TestEnv {
+    let env = TestEnv::new();
+    let (url, _bodies) = fake_ollama_delayed("SLOW SUMMARY", Duration::from_secs(2));
+    env.setup_with_config(
+        &config_with_ollama(&url, "transcript").replace("timeout = 5", "timeout = 1"),
+    );
+    env
+}
+
+fn sum_stdout(env: &TestEnv, extra: &[&str]) -> (String, Duration) {
+    let started = Instant::now();
+    let output = env
+        .cmd()
+        .args(["sum", "-", "--no-speak"])
+        .args(extra)
+        .write_stdin("hi")
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    (
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        started.elapsed(),
+    )
+}
+
+#[test]
+fn test_sum_timeout_flag_overrides_configured_timeout() {
+    let env = slow_ollama_env();
+    let (stdout, _) = sum_stdout(&env, &["--timeout", "5"]);
+    assert_eq!(stdout, "SLOW SUMMARY\n");
+}
+
+#[test]
+fn test_sum_without_timeout_flag_uses_configured_timeout() {
+    let env = slow_ollama_env();
+    let (stdout, elapsed) = sum_stdout(&env, &[]);
+    // Existing behavior on timeout: empty summary, warning on stderr, exit 0.
+    assert_eq!(stdout, "");
+    assert!(elapsed < Duration::from_millis(1900), "took {elapsed:?}");
+}
+
+#[test]
+fn test_sum_timeout_flag_overrides_configured_timeout_with_provider() {
+    let env = slow_ollama_env();
+    let (stdout, _) = sum_stdout(&env, &["--provider", "ollama", "--timeout", "5"]);
+    assert_eq!(stdout, "SLOW SUMMARY\n");
 }

@@ -129,11 +129,11 @@ impl ProviderFactory {
 
     /// Create a provider by name (for CLI override). When `matching` is the
     /// configured entry for `name`, its base_url, timeout and other settings are
-    /// kept and only the model is replaced.
+    /// kept and only the model is replaced; an explicit `timeout` (the CLI flag) wins.
     pub fn create_by_name(
         name: &str,
         model: &str,
-        timeout: Duration,
+        timeout: Option<u64>,
         api_key: Option<&str>,
         matching: Option<&LlmProviderConfig>,
     ) -> Result<Box<dyn LlmProvider>> {
@@ -144,13 +144,16 @@ impl ProviderFactory {
 fn override_config(
     name: &str,
     model: &str,
-    timeout: Duration,
+    timeout: Option<u64>,
     api_key: Option<&str>,
     matching: Option<&LlmProviderConfig>,
 ) -> LlmProviderConfig {
     if let Some(entry) = matching {
         let mut config = entry.clone();
         config.model = model.to_string();
+        if let Some(secs) = timeout {
+            config.timeout = secs;
+        }
         if let Some(key) = api_key {
             config.api_key = Some(key.to_string());
         }
@@ -161,7 +164,7 @@ fn override_config(
         model: model.to_string(),
         api_key: api_key.map(|s| s.to_string()),
         base_url: None,
-        timeout: timeout.as_secs(),
+        timeout: timeout.unwrap_or(10),
         disable_thinking: None,
     }
 }
@@ -229,7 +232,7 @@ mod tests {
         let result = ProviderFactory::create_by_name(
             "google",
             "gemini-2.5-flash",
-            Duration::from_secs(10),
+            None,
             Some("test-key"),
             None,
         );
@@ -241,10 +244,7 @@ mod tests {
     fn test_create_by_name_ollama() {
         let _env = crate::test_support::env_guard();
         let result = ProviderFactory::create_by_name(
-            "ollama",
-            "llama3.2",
-            Duration::from_secs(10),
-            None, // Ollama doesn't need API key
+            "ollama", "llama3.2", None, None, // Ollama doesn't need API key
             None,
         );
         assert!(result.is_ok());
@@ -260,7 +260,7 @@ mod tests {
         let result = ProviderFactory::create_by_name(
             "google",
             "gemini-2.5-flash",
-            Duration::from_secs(10),
+            None,
             None, // No API key
             None,
         );
@@ -279,29 +279,22 @@ mod tests {
             timeout: 45,
             disable_thinking: Some(true),
         };
-        let kept = override_config(
-            "ollama",
-            "llama3.2",
-            Duration::from_secs(10),
-            None,
-            Some(&entry),
-        );
+        let kept = override_config("ollama", "llama3.2", None, None, Some(&entry));
         assert_eq!(kept.base_url.as_deref(), Some("http://gpu-box:11434"));
         assert_eq!(kept.timeout, 45);
         assert_eq!(kept.model, "llama3.2");
 
-        let remodeled = override_config(
-            "ollama",
-            "qwen3",
-            Duration::from_secs(10),
-            None,
-            Some(&entry),
-        );
+        let remodeled = override_config("ollama", "qwen3", None, None, Some(&entry));
         assert_eq!(remodeled.model, "qwen3");
         assert_eq!(remodeled.base_url.as_deref(), Some("http://gpu-box:11434"));
 
-        let unconfigured = override_config("ollama", "m", Duration::from_secs(10), None, None);
+        let unconfigured = override_config("ollama", "m", None, None, None);
         assert_eq!(unconfigured.base_url, None);
         assert_eq!(unconfigured.timeout, 10);
+
+        let flagged = override_config("ollama", "llama3.2", Some(5), None, Some(&entry));
+        assert_eq!(flagged.timeout, 5);
+        let flagged = override_config("ollama", "m", Some(5), None, None);
+        assert_eq!(flagged.timeout, 5);
     }
 }

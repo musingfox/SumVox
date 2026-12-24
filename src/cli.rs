@@ -81,9 +81,10 @@ pub struct SumArgs {
     #[arg(long)]
     pub no_speak: bool,
 
-    /// Request timeout in seconds
-    #[arg(long, default_value = "10")]
-    pub timeout: u64,
+    /// Override the configured provider's request timeout, in seconds (default: the
+    /// provider's own `timeout`, else 10)
+    #[arg(long)]
+    pub timeout: Option<u64>,
 
     /// TTS engine: auto, macos, espeak, piper, google, cloud_tts, xai, elevenlabs, openai, audio_file
     #[arg(long, default_value = "auto")]

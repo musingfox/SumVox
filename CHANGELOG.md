@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `sumvox sum --timeout` now overrides the `timeout` of providers already in the config, for both the fallback chain and `--provider`. Precedence: flag, then the provider's configured `timeout`, then 10 seconds.
+
 ### Changed
 - **Behavior change: log output now goes to stderr instead of stdout**, so stdout carries only the result (e.g. the summary from `sumvox sum`). Scripts that read log lines from stdout must read stderr instead.
 
