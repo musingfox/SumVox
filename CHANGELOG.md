@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- `sumvox say` and `sumvox sum` now accept text that starts with `-` (e.g. a reply that opens with a list item) instead of failing with `unexpected argument` and exit 2. Known options placed before or after the text are still parsed as options. On macOS the engine still passes the text to `say` as an argument, so such text is not yet spoken there until the engine reads it from stdin.
 - `sumvox sum --timeout` now overrides the `timeout` of providers already in the config, for both the fallback chain and `--provider`. Precedence: flag, then the provider's configured `timeout`, then 10 seconds.
 
 ### Changed

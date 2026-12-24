@@ -816,3 +816,78 @@ fn test_sum_timeout_flag_overrides_configured_timeout_with_provider() {
     let (stdout, _) = sum_stdout(&env, &["--provider", "ollama", "--timeout", "5"]);
     assert_eq!(stdout, "SLOW SUMMARY\n");
 }
+
+#[test]
+fn test_say_hyphen_text_is_accepted() {
+    let env = TestEnv::new();
+    env.setup_with_config(&config_without_llm());
+    env.mute();
+
+    env.cmd().args(["say", "- 完成"]).assert().success();
+}
+
+#[test]
+fn test_sum_hyphen_text_is_accepted() {
+    let env = TestEnv::new();
+    env.setup_with_config(&config_without_llm());
+    env.mute();
+
+    env.cmd()
+        .args(["sum", "- 完成", "--no-speak"])
+        .assert()
+        .success();
+}
+
+#[test]
+fn test_hyphen_text_options_around_text_are_still_options() {
+    let env = TestEnv::new();
+    env.setup_with_config(&config_without_llm());
+    env.mute();
+
+    // An unknown engine is rejected only if --tts was parsed as an option,
+    // whether it comes before or after the hyphen-led text.
+    for args in [
+        ["say", "--tts", "nonsense", "- 完成"],
+        ["say", "- 完成", "--tts", "nonsense"],
+    ] {
+        env.cmd()
+            .args(args)
+            .assert()
+            .failure()
+            .stderr(predicate::str::contains("Unknown TTS engine 'nonsense'"));
+    }
+
+    // --no-speak before the text: stdout stays free of anything but the summary.
+    env.cmd()
+        .args(["sum", "--no-speak", "- 完成"])
+        .assert()
+        .success()
+        .stdout("");
+}
+
+#[test]
+fn test_hyphen_text_lone_dash_still_reads_stdin_for_sum() {
+    let env = TestEnv::new();
+    let (url, bodies) = fake_ollama("CANNED SUMMARY");
+    env.setup_with_config(&config_with_ollama(&url, "transcript"));
+
+    env.cmd()
+        .args(["sum", "-", "--no-speak"])
+        .write_stdin("from stdin")
+        .assert()
+        .success()
+        .stdout("CANNED SUMMARY\n");
+    assert!(bodies.lock().unwrap()[0].contains("from stdin"));
+}
+
+#[test]
+fn test_hyphen_text_help_still_works() {
+    let env = TestEnv::new();
+    for sub in ["say", "sum"] {
+        env.cmd()
+            .args([sub, "--help"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("Usage"));
+    }
+}
