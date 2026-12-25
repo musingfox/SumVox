@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Model names containing `/` are no longer cut at the first slash: only a leading `ollama/` (Ollama) or `openai/` / `xai/` (OpenAI-compatible) is stripped, once, so `hf.co/unsloth/Qwen3-GGUF` and `meta-llama/llama-3-70b` are sent whole. Configs that padded an extra prefix to work around this (e.g. `openrouter/meta-llama/...`) now send the whole string; OpenRouter `openai/*` models still need the doubled `openai/openai/...` prefix.
+
 ## [2.0.0] - 2026-12-13
 
 ### Changed

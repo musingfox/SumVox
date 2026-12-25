@@ -58,12 +58,8 @@ impl OllamaProvider {
     }
 
     fn extract_model_name(&self) -> &str {
-        // Handle "ollama/llama3.2" -> "llama3.2"
-        if let Some(idx) = self.model.find('/') {
-            &self.model[idx + 1..]
-        } else {
-            &self.model
-        }
+        // Handle "ollama/llama3.2" -> "llama3.2"; other slashes belong to the name
+        self.model.strip_prefix("ollama/").unwrap_or(&self.model)
     }
 }
 
@@ -140,13 +136,23 @@ mod tests {
 
     #[test]
     fn test_extract_model_name() {
-        for model in ["ollama/llama3.1", "llama3.1"] {
+        for (model, expected) in [
+            ("ollama/llama3.1", "llama3.1"),
+            ("llama3.1", "llama3.1"),
+            ("hf.co/unsloth/Qwen3-GGUF", "hf.co/unsloth/Qwen3-GGUF"),
+            (
+                "ollama/hf.co/unsloth/Qwen3-GGUF",
+                "hf.co/unsloth/Qwen3-GGUF",
+            ),
+            // the prefix is stripped once only
+            ("ollama/ollama/llama3.1", "ollama/llama3.1"),
+        ] {
             let provider = OllamaProvider::with_base_url(
                 "http://localhost:11434".to_string(),
                 model.to_string(),
                 Duration::from_secs(30),
             );
-            assert_eq!(provider.extract_model_name(), "llama3.1");
+            assert_eq!(provider.extract_model_name(), expected, "model={model}");
             assert!(provider.is_available());
         }
     }
