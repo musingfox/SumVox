@@ -118,6 +118,30 @@ async fn llm_first_success_stops_the_chain() {
     assert_eq!(*calls.lock().unwrap(), ["a"]);
 }
 
+#[tokio::test]
+async fn llm_blank_reply_falls_through_to_next() {
+    let calls = Calls::default();
+    let out = run_llm(vec![
+        llm("a", true, Some(" \n\t"), &calls),
+        llm("b", true, Some("SECOND"), &calls),
+    ])
+    .await;
+    assert_eq!(out, "SECOND");
+    assert_eq!(*calls.lock().unwrap(), ["a", "b"]);
+}
+
+#[tokio::test]
+async fn llm_all_blank_returns_empty_string_after_trying_every_provider() {
+    let calls = Calls::default();
+    let out = run_llm(vec![
+        llm("a", true, Some(""), &calls),
+        llm("b", true, Some("  \n"), &calls),
+    ])
+    .await;
+    assert_eq!(out, "");
+    assert_eq!(*calls.lock().unwrap(), ["a", "b"]);
+}
+
 struct FakeTts {
     name: &'static str,
     available: bool,

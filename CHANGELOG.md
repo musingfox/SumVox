@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A provider that answers with an empty or whitespace-only summary no longer ends the fallback chain: the next configured provider is tried, so the hooks and `sumvox sum` stop falling back to the fixed message when a later provider could have summarized.
+
 ## [2.0.0] - 2026-12-13
 
 ### Changed

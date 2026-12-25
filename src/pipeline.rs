@@ -174,7 +174,7 @@ type LlmAttempt = (
 
 type TtsCandidate = std::result::Result<Box<dyn TtsProvider>, String>;
 
-/// Run each (provider, request) in order until one generates; empty string if none do.
+/// Run each (provider, request) in order until one generates non-blank text; empty string if none do.
 /// An `Err` entry is a provider that could not be created and is skipped.
 async fn generate_with_fallback(attempts: &mut dyn Iterator<Item = LlmAttempt>) -> String {
     for (provider, request) in attempts {
@@ -194,6 +194,13 @@ async fn generate_with_fallback(attempts: &mut dyn Iterator<Item = LlmAttempt>) 
         tracing::info!("Trying LLM provider: {}", provider.name());
 
         match provider.generate(&request).await {
+            Ok(response) if response.text.trim().is_empty() => {
+                tracing::warn!(
+                    "Provider {} returned an empty summary, trying next",
+                    provider.name()
+                );
+                continue;
+            }
             Ok(response) => {
                 tracing::info!("Provider {} succeeded", provider.name());
                 tracing::debug!(
