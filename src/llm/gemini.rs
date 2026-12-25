@@ -138,10 +138,7 @@ impl LlmProvider for GeminiProvider {
         }
 
         let model_name = self.extract_model_name();
-        let url = format!(
-            "{}/models/{}:generateContent?key={}",
-            self.base_url, model_name, self.api_key
-        );
+        let url = format!("{}/models/{}:generateContent", self.base_url, model_name);
 
         let system_instruction = request
             .system_message
@@ -178,6 +175,7 @@ impl LlmProvider for GeminiProvider {
         let response = self
             .client()
             .post(&url)
+            .header("x-goog-api-key", &self.api_key)
             .json(&gemini_request)
             .send()
             .await
@@ -306,6 +304,85 @@ mod tests {
 
         let omitted = serde_json::to_value(config(None)).unwrap();
         assert!(omitted.get("thinkingConfig").is_none());
+    }
+
+    const FAKE_KEY: &str = "fake-key-9f3a1c";
+
+    fn fake_request() -> GenerationRequest {
+        GenerationRequest {
+            system_message: None,
+            prompt: "Test".to_string(),
+            max_tokens: 100,
+            temperature: 0.3,
+            disable_thinking: false,
+        }
+    }
+
+    #[tokio::test]
+    async fn gemini_error_hides_api_key() {
+        // Port 9 (discard) has no listener on loopback, so the connection is refused.
+        let provider = GeminiProvider::with_base_url(
+            FAKE_KEY.to_string(),
+            "gemini/g".to_string(),
+            "http://127.0.0.1:9".to_string(),
+            Duration::from_secs(5),
+        );
+
+        let err = provider.generate(&fake_request()).await.unwrap_err();
+        let text = format!("{err} {err:?}");
+        assert!(text.contains("Gemini API request failed"), "{text}");
+        assert!(!text.contains(FAKE_KEY), "key leaked in error: {text}");
+    }
+
+    #[tokio::test]
+    async fn gemini_key_sent_in_header_not_url() {
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 1024];
+            // Read until the end of the headers; the body is not needed.
+            while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = stream.read(&mut chunk).unwrap();
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+            }
+            let body = r#"{"candidates":[{"content":{"parts":[{"text":"hi"}]}}]}"#;
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            String::from_utf8_lossy(&buf).into_owned()
+        });
+
+        let provider = GeminiProvider::with_base_url(
+            FAKE_KEY.to_string(),
+            "gemini/g".to_string(),
+            format!("http://127.0.0.1:{port}"),
+            Duration::from_secs(5),
+        );
+        let response = provider.generate(&fake_request()).await.unwrap();
+        assert_eq!(response.text, "hi");
+
+        let head = server.join().unwrap();
+        let mut lines = head.split("\r\n");
+        let request_line = lines.next().unwrap();
+        assert!(
+            !request_line.contains(FAKE_KEY) && !request_line.contains('?'),
+            "key in request line: {request_line}"
+        );
+        let header = lines
+            .filter_map(|l| l.split_once(':'))
+            .find(|(name, _)| name.eq_ignore_ascii_case("x-goog-api-key"))
+            .map(|(_, v)| v.trim().to_string());
+        assert_eq!(header.as_deref(), Some(FAKE_KEY));
     }
 
     // Integration test - requires actual API key

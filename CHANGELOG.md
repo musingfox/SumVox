@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The Gemini LLM provider now sends the API key in the `x-goog-api-key` header instead of the `?key=` URL parameter, so connection errors and timeouts no longer print the key in logs or the terminal.
+
 ## [2.0.0] - 2026-12-13
 
 ### Changed
