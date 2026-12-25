@@ -107,6 +107,14 @@ impl ElevenLabsProvider {
     }
 }
 
+/// Model families that would read `[tag]` audio tags aloud instead of acting on them.
+fn is_tagless_model(model_name: &str) -> bool {
+    model_name.starts_with("eleven_flash")
+        || model_name.starts_with("eleven_turbo")
+        || model_name.starts_with("eleven_multilingual")
+        || model_name.starts_with("eleven_monolingual")
+}
+
 #[async_trait]
 impl TtsProvider for ElevenLabsProvider {
     fn name(&self) -> &str {
@@ -118,7 +126,7 @@ impl TtsProvider for ElevenLabsProvider {
     }
 
     fn supports_audio_tags(&self) -> bool {
-        true
+        !is_tagless_model(&self.model_id)
     }
 
     async fn speak(&self, text: &str) -> Result<bool> {
@@ -216,6 +224,26 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn audio_tags_depend_on_the_model() {
+        let provider = |model: &str| {
+            ElevenLabsProvider::new(
+                "k".to_string(),
+                "21m00Tcm4TlvDq8ikWAM".to_string(),
+                model.to_string(),
+                None,
+                None,
+                None,
+                100,
+            )
+        };
+        assert!(provider("eleven_v3").supports_audio_tags());
+        assert!(provider("eleven_v4").supports_audio_tags());
+        assert!(!provider("eleven_flash_v2_5").supports_audio_tags());
+        assert!(!provider("eleven_turbo_v2_5").supports_audio_tags());
+        assert!(!provider("eleven_multilingual_v2").supports_audio_tags());
+    }
 
     #[test]
     fn test_speed_clamped_to_valid_range() {

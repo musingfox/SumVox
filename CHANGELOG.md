@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Leading audio tags such as `[satisfied]` are now stripped before ElevenLabs models that do not support them (`eleven_flash*`, `eleven_turbo*`, `eleven_multilingual*`, `eleven_monolingual*`), instead of being sent and possibly spoken aloud.
+
 ## [2.0.0] - 2026-12-13
 
 ### Changed
