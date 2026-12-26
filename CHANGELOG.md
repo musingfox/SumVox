@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Behavior change: log output now goes to stderr instead of stdout**, so stdout carries only the result (e.g. the summary from `sumvox sum`). Scripts that read log lines from stdout must read stderr instead.
 
+### Security
+- The config file is now written owner-only (`0600`), since it holds API keys; saving over an existing file tightens it to `0600` first. An existing `~/.config/sumvox/config.toml` is not changed until it is saved again, so run `chmod 600 ~/.config/sumvox/config.toml`.
+
 ## [2.0.0] - 2026-12-13
 
 ### Changed
