@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 - The config file is now written owner-only (`0600`), since it holds API keys; saving over an existing file tightens it to `0600` first. An existing `~/.config/sumvox/config.toml` is not changed until it is saved again, so run `chmod 600 ~/.config/sumvox/config.toml`.
+- The Gemini LLM provider now sends the API key in the `x-goog-api-key` header instead of the `?key=` URL parameter, so connection errors and timeouts no longer print the key in logs or the terminal.
 
 ## [2.0.0] - 2026-12-13
 
