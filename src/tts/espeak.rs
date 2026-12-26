@@ -10,7 +10,7 @@ use std::path::Path;
 
 use async_trait::async_trait;
 
-use super::render::render_then_play;
+use super::render::{render_then_play, SYNTH_TIMEOUT};
 use super::TtsProvider;
 use crate::audio::player;
 use crate::error::Result;
@@ -116,6 +116,8 @@ impl TtsProvider for EspeakProvider {
             |wav| espeak_args(self.voice.as_deref(), self.rate, wav),
             text,
             self.volume,
+            "wav",
+            SYNTH_TIMEOUT,
         )
         .await
     }
