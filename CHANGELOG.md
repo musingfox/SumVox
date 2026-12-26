@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS voice: the text is now passed to `say` on stdin instead of the command line, so a message starting with `-` is spoken instead of silently failing, and a hung `say` is stopped after 120 seconds instead of blocking the playback queue forever. The espeak and piper engines now also time out when the engine stops reading its input.
 - A provider that answers with an empty or whitespace-only summary no longer ends the fallback chain: the next configured provider is tried, so the hooks and `sumvox sum` stop falling back to the fixed message when a later provider could have summarized.
 - Model names containing `/` are no longer cut at the first slash: only a leading `ollama/` (Ollama) or `openai/` / `xai/` (OpenAI-compatible) is stripped, once, so `hf.co/unsloth/Qwen3-GGUF` and `meta-llama/llama-3-70b` are sent whole. Configs that padded an extra prefix to work around this (e.g. `openrouter/meta-llama/...`) now send the whole string; OpenRouter `openai/*` models still need the doubled `openai/openai/...` prefix.
+- Leading audio tags such as `[satisfied]` are now stripped before ElevenLabs models that do not support them (`eleven_flash*`, `eleven_turbo*`, `eleven_multilingual*`, `eleven_monolingual*`), instead of being sent and possibly spoken aloud.
 
 ### Changed
 - **Behavior change: log output now goes to stderr instead of stdout**, so stdout carries only the result (e.g. the summary from `sumvox sum`). Scripts that read log lines from stdout must read stderr instead.
