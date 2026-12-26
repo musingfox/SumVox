@@ -7,20 +7,20 @@ class Sumvox < Formula
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/musingfox/sumvox/releases/download/v2.1.0/sumvox-macos-aarch64.tar.gz"
-      sha256 "51058237afec8e853286cd1b20c566a0ad0bed6c227911e5f38b91fb8c80a3a1"
+      sha256 "0c6fc06a62e5898a3490d6fc17d0a31a1a1e16d678870ab690cf8b22320ad4e4"
     else
       url "https://github.com/musingfox/sumvox/releases/download/v2.1.0/sumvox-macos-x86_64.tar.gz"
-      sha256 "35c6c89d7f2427c478221a740a7958e331c3ac516873d0805d50e6f390c59e50"
+      sha256 "5a9229a56bc7e65857a4a81380fbd7799d7ad388c8bb393e0d56d560a6123e5b"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
       url "https://github.com/musingfox/sumvox/releases/download/v2.1.0/sumvox-linux-aarch64.tar.gz"
-      sha256 "4a0e7b7f01a292148ab7bec2f22cd439146a6a918141e595e02f7e98bb10b5b6"
+      sha256 "b960c217229c20ff7587ce413be7905e3f740eb4f4419d606fa5492c88e20e88"
     else
       url "https://github.com/musingfox/sumvox/releases/download/v2.1.0/sumvox-linux-x86_64.tar.gz"
-      sha256 "d201156e0b9017c824f9142fad45611e82fc26632eda7b93aacc5428506577be"
+      sha256 "0b164b8b097985db71dde84942952904ebb07cd879f4398780cce94068cfb60d"
     end
   end
 
