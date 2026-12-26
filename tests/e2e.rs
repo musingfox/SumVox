@@ -201,7 +201,7 @@ fn test_say_audio_single_file() {
         .args(["say", "ignored text", "--tts", "audio_file"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("Playing audio file"));
+        .stderr(predicate::str::contains("Playing audio file"));
 }
 
 // ============================================================================

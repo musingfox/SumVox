@@ -34,20 +34,12 @@ impl Default for TtsOptions {
 }
 
 /// LLM options
+#[derive(Default)]
 pub struct LlmOptions {
     pub provider: Option<String>,
     pub model: Option<String>,
-    pub timeout: u64,
-}
-
-impl Default for LlmOptions {
-    fn default() -> Self {
-        Self {
-            provider: None,
-            model: None,
-            timeout: 10,
-        }
-    }
+    /// Overrides the provider's configured timeout (seconds) when set
+    pub timeout: Option<u64>,
 }
 
 /// Generate summary using LLM
@@ -75,7 +67,6 @@ pub async fn generate_summary(
                 return Ok(String::new());
             }
         };
-        let timeout = Duration::from_secs(llm_opts.timeout);
 
         // Find the matching provider config for model + per-provider override resolution
         let matching_provider = config
@@ -117,7 +108,7 @@ pub async fn generate_summary(
         match ProviderFactory::create_by_name(
             provider_name,
             model_name,
-            timeout,
+            llm_opts.timeout,
             api_key.as_deref(),
             matching_provider,
         ) {
@@ -159,7 +150,11 @@ pub async fn generate_summary(
             temperature: llm_config.parameters.temperature,
             disable_thinking: effective_disable_thinking(provider_config, &llm_config.parameters),
         };
-        let provider = ProviderFactory::create_single(provider_config)
+        let mut provider_config = provider_config.clone();
+        if let Some(secs) = llm_opts.timeout {
+            provider_config.timeout = secs;
+        }
+        let provider = ProviderFactory::create_single(&provider_config)
             .map_err(|e| format!("{}: {}", provider_config.name, e));
         (provider, request)
     });

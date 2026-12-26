@@ -10,6 +10,7 @@ use std::net::TcpListener;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
 /// The local TTS engine for the platform under test (configs below name `macos`).
@@ -358,7 +359,7 @@ fn test_notification_filtered() {
         .write_stdin(json)
         .assert()
         .success()
-        .stdout(predicate::str::contains("not in filter"));
+        .stderr(predicate::str::contains("not in filter"));
 }
 
 #[test]
@@ -396,8 +397,8 @@ fn test_notification_hook() {
         .write_stdin(notification_json("Test notification", "permission_prompt"))
         .assert()
         .success()
-        .stdout(predicate::str::contains("Queue lock acquired"))
-        .stdout(predicate::str::contains("Speaking notification"));
+        .stderr(predicate::str::contains("Queue lock acquired"))
+        .stderr(predicate::str::contains("Speaking notification"));
 }
 
 #[test]
@@ -410,7 +411,7 @@ fn test_stop_hook_active() {
         .write_stdin(notification_json_stop_active())
         .assert()
         .success()
-        .stdout(predicate::str::contains("preventing infinite loop"));
+        .stderr(predicate::str::contains("preventing infinite loop"));
 }
 
 #[test]
@@ -427,12 +428,17 @@ fn test_queue_disabled() {
         ))
         .assert()
         .success()
-        .stdout(predicate::str::contains("queue disabled"));
+        .stderr(predicate::str::contains("queue disabled"));
 }
 
 /// Std-only fake Ollama: answers every POST with `reply` as the generated text and
 /// records each request body. Returns (base_url, recorded bodies).
 fn fake_ollama(reply: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
+    fake_ollama_delayed(reply, Duration::ZERO)
+}
+
+/// [`fake_ollama`] that waits `delay` after reading each request before answering.
+fn fake_ollama_delayed(reply: &'static str, delay: Duration) -> (String, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base_url = format!("http://{}", listener.local_addr().unwrap());
     let bodies = Arc::new(Mutex::new(Vec::new()));
@@ -472,6 +478,7 @@ fn fake_ollama(reply: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
                 .unwrap()
                 .push(String::from_utf8_lossy(&buf[body_start..]).into_owned());
 
+            thread::sleep(delay);
             let payload = serde_json::json!({
                 "response": reply,
                 "prompt_eval_count": 1,
@@ -740,4 +747,147 @@ fn test_bare_invocation_autodetects_generic_json_on_stdin() {
     assert_eq!(bodies.len(), 1, "LLM should be called once");
     assert!(bodies[0].contains("some tool output"));
     assert!(history(&env).contains("GENERIC SUMMARY"));
+}
+
+#[test]
+fn test_sum_no_speak_stdout_is_only_the_summary() {
+    let env = TestEnv::new();
+    let (url, _bodies) = fake_ollama("CANNED SUMMARY");
+    env.setup_with_config(&config_with_ollama(&url, "transcript"));
+
+    let output = env
+        .cmd()
+        .args(["sum", "-", "--no-speak"])
+        .write_stdin("hi")
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "CANNED SUMMARY\n");
+}
+
+/// Config timeout 1s against a server that answers after 2s.
+fn slow_ollama_env() -> TestEnv {
+    let env = TestEnv::new();
+    let (url, _bodies) = fake_ollama_delayed("SLOW SUMMARY", Duration::from_secs(2));
+    env.setup_with_config(
+        &config_with_ollama(&url, "transcript").replace("timeout = 5", "timeout = 1"),
+    );
+    env
+}
+
+fn sum_stdout(env: &TestEnv, extra: &[&str]) -> (String, Duration) {
+    let started = Instant::now();
+    let output = env
+        .cmd()
+        .args(["sum", "-", "--no-speak"])
+        .args(extra)
+        .write_stdin("hi")
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    (
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        started.elapsed(),
+    )
+}
+
+#[test]
+fn test_sum_timeout_flag_overrides_configured_timeout() {
+    let env = slow_ollama_env();
+    let (stdout, _) = sum_stdout(&env, &["--timeout", "5"]);
+    assert_eq!(stdout, "SLOW SUMMARY\n");
+}
+
+#[test]
+fn test_sum_without_timeout_flag_uses_configured_timeout() {
+    let env = slow_ollama_env();
+    let (stdout, elapsed) = sum_stdout(&env, &[]);
+    // Existing behavior on timeout: empty summary, warning on stderr, exit 0.
+    assert_eq!(stdout, "");
+    assert!(elapsed < Duration::from_millis(1900), "took {elapsed:?}");
+}
+
+#[test]
+fn test_sum_timeout_flag_overrides_configured_timeout_with_provider() {
+    let env = slow_ollama_env();
+    let (stdout, _) = sum_stdout(&env, &["--provider", "ollama", "--timeout", "5"]);
+    assert_eq!(stdout, "SLOW SUMMARY\n");
+}
+
+#[test]
+fn test_say_hyphen_text_is_accepted() {
+    let env = TestEnv::new();
+    env.setup_with_config(&config_without_llm());
+    env.mute();
+
+    env.cmd().args(["say", "- 完成"]).assert().success();
+}
+
+#[test]
+fn test_sum_hyphen_text_is_accepted() {
+    let env = TestEnv::new();
+    env.setup_with_config(&config_without_llm());
+    env.mute();
+
+    env.cmd()
+        .args(["sum", "- 完成", "--no-speak"])
+        .assert()
+        .success();
+}
+
+#[test]
+fn test_hyphen_text_options_around_text_are_still_options() {
+    let env = TestEnv::new();
+    env.setup_with_config(&config_without_llm());
+    env.mute();
+
+    // An unknown engine is rejected only if --tts was parsed as an option,
+    // whether it comes before or after the hyphen-led text.
+    for args in [
+        ["say", "--tts", "nonsense", "- 完成"],
+        ["say", "- 完成", "--tts", "nonsense"],
+    ] {
+        env.cmd()
+            .args(args)
+            .assert()
+            .failure()
+            .stderr(predicate::str::contains("Unknown TTS engine 'nonsense'"));
+    }
+
+    // --no-speak before the text: stdout stays free of anything but the summary.
+    env.cmd()
+        .args(["sum", "--no-speak", "- 完成"])
+        .assert()
+        .success()
+        .stdout("");
+}
+
+#[test]
+fn test_hyphen_text_lone_dash_still_reads_stdin_for_sum() {
+    let env = TestEnv::new();
+    let (url, bodies) = fake_ollama("CANNED SUMMARY");
+    env.setup_with_config(&config_with_ollama(&url, "transcript"));
+
+    env.cmd()
+        .args(["sum", "-", "--no-speak"])
+        .write_stdin("from stdin")
+        .assert()
+        .success()
+        .stdout("CANNED SUMMARY\n");
+    assert!(bodies.lock().unwrap()[0].contains("from stdin"));
+}
+
+#[test]
+fn test_hyphen_text_help_still_works() {
+    let env = TestEnv::new();
+    for sub in ["say", "sum"] {
+        env.cmd()
+            .args([sub, "--help"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("Usage"));
+    }
 }
