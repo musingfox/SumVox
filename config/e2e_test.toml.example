@@ -15,7 +15,7 @@ disable_thinking = true
 
 [[llm.providers]]
 name = "google"
-model = "gemini-2.0-flash"
+model = "gemini-3.1-flash-lite"
 api_key = "YOUR_GEMINI_API_KEY_HERE"
 timeout = 15
 
