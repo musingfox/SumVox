@@ -91,12 +91,13 @@ impl OpenAIProvider {
     }
 
     fn extract_model_name(&self) -> &str {
-        // Handle "openai/gpt-4o-mini" -> "gpt-4o-mini"
-        if let Some(idx) = self.model.find('/') {
-            &self.model[idx + 1..]
-        } else {
-            &self.model
-        }
+        // Handle "openai/gpt-4o-mini" -> "gpt-4o-mini" (xAI shares this provider);
+        // other slashes belong to the name, e.g. "meta-llama/llama-3-70b"
+        let model = self.model.as_str();
+        model
+            .strip_prefix("openai/")
+            .or_else(|| model.strip_prefix("xai/"))
+            .unwrap_or(model)
     }
 }
 
@@ -104,8 +105,9 @@ impl OpenAIProvider {
 /// - max_completion_tokens instead of max_tokens
 /// - no temperature parameter (only supports default=1)
 ///
-/// Matches: o1*, o3*, o4*, gpt-5*
+/// Matches: o1*, o3*, o4*, gpt-5*, ignoring any vendor prefix before the last `/`
 fn is_reasoning_model(model_name: &str) -> bool {
+    let model_name = model_name.rsplit('/').next().unwrap_or(model_name);
     model_name.starts_with("o1")
         || model_name.starts_with("o3")
         || model_name.starts_with("o4")
@@ -248,6 +250,12 @@ mod tests {
         for (model, expected) in [
             ("openai/gpt-4o-mini", "gpt-4o-mini"),
             ("gpt-4o-mini", "gpt-4o-mini"),
+            // xAI shares this provider; kept as a regression guard
+            ("xai/grok-3", "grok-3"),
+            ("meta-llama/llama-3-70b", "meta-llama/llama-3-70b"),
+            ("azure/gpt-5-nano", "azure/gpt-5-nano"),
+            // the prefix is stripped once only
+            ("openai/openai/gpt-4o", "openai/gpt-4o"),
         ] {
             let provider = OpenAIProvider::with_base_url(
                 "test-key".to_string(),
@@ -255,8 +263,16 @@ mod tests {
                 OPENAI_API_BASE.to_string(),
                 Duration::from_secs(10),
             );
-            assert_eq!(provider.extract_model_name(), expected);
+            assert_eq!(provider.extract_model_name(), expected, "model={model}");
         }
+    }
+
+    #[test]
+    fn test_reasoning_model_with_vendor_prefix() {
+        assert!(is_reasoning_model("gpt-5"));
+        assert!(is_reasoning_model("azure/gpt-5-nano"));
+        assert!(is_reasoning_model("vendor/o3-mini"));
+        assert!(!is_reasoning_model("meta-llama/llama-3-70b"));
     }
 
     #[tokio::test]
