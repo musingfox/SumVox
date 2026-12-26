@@ -28,16 +28,13 @@ class Sumvox < Formula
     bin.install "sumvox"
   end
 
-  def post_install
-    system bin/"sumvox", "init"
-  end
-
   def caveats
     <<~EOS
       SumVox has been installed!
 
       Next steps:
-      1. Set your API keys in the config file the install created:
+      1. Create the config file, then set your API keys in it:
+         sumvox init
          open ~/.config/sumvox/config.toml
          # Replace ${PROVIDER_API_KEY} with your actual API keys
 
