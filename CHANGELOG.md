@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-26
+
 ### Fixed
 - `sumvox say` and `sumvox sum` now accept text that starts with `-` (e.g. a reply that opens with a list item) instead of failing with `unexpected argument` and exit 2. Known options placed before or after the text are still parsed as options.
 - `sumvox sum --timeout` now overrides the `timeout` of providers already in the config, for both the fallback chain and `--provider`. Precedence: flag, then the provider's configured `timeout`, then 10 seconds.
@@ -362,7 +364,8 @@ When upgrading to v1.1.0:
 - Homebrew tap: `musingfox/sumvox`
 - Configuration: Edit YAML file directly instead of using environment variables
 
-[Unreleased]: https://github.com/musingfox/sumvox/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/musingfox/sumvox/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/musingfox/sumvox/releases/tag/v2.1.0
 [2.0.0]: https://github.com/musingfox/sumvox/releases/tag/v2.0.0
 [1.9.0]: https://github.com/musingfox/sumvox/releases/tag/v1.9.0
 [1.8.0]: https://github.com/musingfox/sumvox/releases/tag/v1.8.0
