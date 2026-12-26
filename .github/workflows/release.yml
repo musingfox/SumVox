@@ -27,7 +27,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" --draft --verify-tag --title "SumVox $TAG" --notes "" --repo "$GITHUB_REPOSITORY"
+        run: |
+          awk -v heading="## [${TAG#v}]" '
+            index($0, "## [") == 1 { in_section = index($0, heading) == 1; next }
+            in_section
+          ' CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::CHANGELOG.md has no notes under [${TAG#v}]"
+            exit 1
+          fi
+          gh release create "$TAG" --draft --verify-tag --title "SumVox $TAG" --notes-file release-notes.md --repo "$GITHUB_REPOSITORY"
 
   build-release:
     needs: create-release
