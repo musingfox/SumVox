@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The Homebrew formula no longer runs `sumvox init` during install, which also removes the `post_install` deprecation warning. Homebrew runs that step in a temporary home directory it deletes afterwards, so it left no config file behind; the caveats now ask you to run `sumvox init` yourself.
+
 ## [2.1.0] - 2026-12-26
 
 ### Fixed
