@@ -92,11 +92,11 @@ release VERSION:
     # Create and push tag
     git tag -a "v{{VERSION}}" -m "Release v{{VERSION}}"
 
-    echo "Ready to push! Run:"
-    echo "  git push origin main"
-    echo "  git push origin v{{VERSION}}"
+    echo "Ready. main only takes pull requests, so:"
+    echo "  1. push this branch and merge its pull request"
+    echo "  2. git push origin v{{VERSION}}   (only after the merge)"
     echo ""
-    echo "CI will automatically update SHA-256 hashes in the formula."
+    echo "The release workflow writes the SHA-256 hashes into the tap's formula."
 
 # Build release tarball for current platform
 package VERSION:

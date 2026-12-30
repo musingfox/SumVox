@@ -60,14 +60,15 @@ just release X.Y.Z
 Run it on macOS: the recipe edits files with BSD `sed -i ''`. Update `CHANGELOG.md` and commit
 it first: the recipe refuses to run on a dirty tree. It then
 sets the version in `Cargo.toml` and `homebrew/sumvox.rb`, runs `cargo test`, commits
-`chore: bump version to X.Y.Z` and creates the tag `vX.Y.Z`. It pushes nothing; push the two refs
-yourself:
+`chore: bump version to X.Y.Z` and creates the tag `vX.Y.Z`. It pushes nothing. `main` only takes
+pull requests, so run the recipe on a release branch, push that branch, and merge its pull request.
+Push the tag only after the merge, because the workflow reads the formula's version from `main`:
 
 ```bash
-git push origin main
 git push origin vX.Y.Z
 ```
 
 The tag triggers `.github/workflows/release.yml`, which builds the four binaries, publishes the
-GitHub release, commits the new SHA-256 hashes to `homebrew/sumvox.rb` on `main` and updates the
-`musingfox/homebrew-sumvox` tap.
+GitHub release and writes the formula with the new SHA-256 hashes to the
+`musingfox/homebrew-sumvox` tap. It no longer commits them back to `main`, so the hashes in this
+repo's `homebrew/sumvox.rb` are those of an earlier release; the tap holds the current ones.
