@@ -201,17 +201,6 @@ jobs:
           VERSION: ${{ needs.create-release.outputs.version }}
         run: gh release edit "v$VERSION" --draft=false --repo "$GITHUB_REPOSITORY"
 
-      - name: Commit and push formula update
-        env:
-          VERSION: ${{ needs.create-release.outputs.version }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add homebrew/sumvox.rb
-          git commit -m "chore(homebrew): update formula for v${VERSION}"
-          git pull --rebase origin main
-          git push origin main
-
       - name: Update tap repository
         env:
           TAP_REPO_TOKEN: ${{ secrets.TAP_REPO_TOKEN }}
